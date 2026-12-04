@@ -1,6 +1,6 @@
 [package]
 name = "pinfold"
-version = "1.0.0-beta3"
+version = "1.0.0-beta4"
 edition = "2021"
 description = "Persistent per-process CPU affinity for Windows"
 license = "MIT"

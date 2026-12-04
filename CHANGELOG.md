@@ -3,11 +3,26 @@
 The release pipeline copies the section of a version into its release notes.
 Write the section before you push the tag.
 
-## Unreleased
+## 1.0.0-beta4 - 2026-12-04
 
 - **Delete old benchmark captures.** A new tray menu entry deletes the
   frame-time captures of the older benchmarks and shows how much space this
   frees. All reports and the last benchmark stay.
+- **README.** A new section tells why Pinfold is useful next to AMD's
+  automatic scheduling. New screenshot of the tray menu.
+
+### Install
+
+Update from an earlier version:
+
+1. Download `Pinfold-1.0.0-beta4-x64.zip`.
+2. In the tray menu, select "Exit".
+3. Replace `Pinfold.exe` with the new file.
+4. Start `Pinfold.exe`.
+
+For a new install, see the [README](https://github.com/megglos/pinfold#install).
+For the benchmark, you need
+[PresentMon](https://github.com/GameTechDev/PresentMon/releases).
 
 ## 1.0.0-beta3 - 2026-11-16
 
