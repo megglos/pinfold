@@ -3,6 +3,12 @@
 The release pipeline copies the section of a version into its release notes.
 Write the section before you push the tag.
 
+## Unreleased
+
+- **Delete old benchmark captures.** A new tray menu entry deletes the
+  frame-time captures of the older benchmarks and shows how much space this
+  frees. All reports and the last benchmark stay.
+
 ## 1.0.0-beta3 - 2026-11-16
 
 Maintenance release. No new functions and no changes to the config.

@@ -79,6 +79,78 @@ pub(super) fn last_report() -> Option<std::path::PathBuf> {
         .map(|(_, p)| p)
 }
 
+/// The capture files of all benchmarks except the newest, and their size
+/// in bytes. The reports (report.txt) are not included. `dir` is the
+/// benchmarks directory.
+pub(super) fn old_captures(dir: &std::path::Path) -> (Vec<std::path::PathBuf>, u64) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return (Vec::new(), 0) };
+    // Order by creation time: deleting files changes the modification time.
+    let mut runs: Vec<(std::time::SystemTime, std::path::PathBuf)> = entries
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .filter_map(|e| {
+            let meta = e.metadata().ok()?;
+            Some((meta.created().or_else(|_| meta.modified()).ok()?, e.path()))
+        })
+        .collect();
+    runs.sort();
+    runs.pop(); // keep the newest benchmark complete
+    let mut files = Vec::new();
+    let mut bytes = 0;
+    for (_, run) in runs {
+        for file in std::fs::read_dir(run).into_iter().flatten().flatten() {
+            let path = file.path();
+            let is_report = path.file_name().is_some_and(|n| n.eq_ignore_ascii_case("report.txt"));
+            if let (false, Ok(meta)) = (is_report, file.metadata()) {
+                if meta.is_file() {
+                    bytes += meta.len();
+                    files.push(path);
+                }
+            }
+        }
+    }
+    (files, bytes)
+}
+
+/// "0.4 MB", "37 MB", "1.3 GB".
+pub(super) fn size_label(bytes: u64) -> String {
+    let mb = bytes as f64 / (1024.0 * 1024.0);
+    if mb >= 1024.0 {
+        format!("{:.1} GB", mb / 1024.0)
+    } else if mb >= 10.0 {
+        format!("{mb:.0} MB")
+    } else {
+        format!("{mb:.1} MB")
+    }
+}
+
+/// Ask, then delete the captures of the older benchmarks.
+pub(super) fn delete_old_captures() {
+    let (files, bytes) = old_captures(&config::dir().join("benchmarks"));
+    if files.is_empty() {
+        return;
+    }
+    let question = format!(
+        "Delete the frame-time captures of the older benchmarks ({})?\n\n\
+         All reports and the last benchmark stay. The files do not go to the Recycle Bin.",
+        size_label(bytes)
+    );
+    if !ask(&question) {
+        return;
+    }
+    let failed = files.iter().filter(|f| std::fs::remove_file(f).is_err()).count();
+    crate::log::log(&format!(
+        "benchmark: deleted {} old capture files ({})",
+        files.len() - failed,
+        size_label(bytes)
+    ));
+    if failed > 0 {
+        tell(&format!(
+            "{failed} files could not be deleted. Another program possibly has them open."
+        ));
+    }
+}
+
 pub(super) struct TrayUi {
     hwnd: usize,
 }
@@ -282,6 +354,50 @@ pub(super) fn stop_benchmark() {
 
 #[cfg(test)]
 mod tests {
+    use super::{old_captures, size_label};
+
+    #[test]
+    fn old_captures_keep_the_newest_benchmark_and_all_reports() {
+        let dir = std::env::temp_dir().join(format!("pinfold-captures-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for (run, csv_bytes) in [("a-1", 100), ("b-2", 50), ("c-3", 70)] {
+            let d = dir.join(run);
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join("round1-Cache.csv"), vec![b'x'; csv_bytes]).unwrap();
+            std::fs::write(d.join("round1-Frequency.csv"), vec![b'x'; csv_bytes]).unwrap();
+            std::fs::write(d.join("report.txt"), "report").unwrap();
+            // Distinct creation times.
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+        let (files, bytes) = old_captures(&dir);
+        assert_eq!(bytes, 300, "two CSVs each of a-1 and b-2");
+        assert_eq!(files.len(), 4);
+        assert!(files.iter().all(|f| !f.ends_with("report.txt")));
+        assert!(files.iter().all(|f| !f.starts_with(dir.join("c-3"))), "newest stays");
+
+        // After the delete, the same benchmark is still the newest.
+        for f in &files {
+            std::fs::remove_file(f).unwrap();
+        }
+        assert_eq!(old_captures(&dir), (Vec::new(), 0));
+        assert!(dir.join("c-3").join("round1-Cache.csv").exists());
+        assert!(dir.join("a-1").join("report.txt").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn no_benchmarks_no_captures() {
+        let missing = std::env::temp_dir().join("pinfold-no-such-directory");
+        assert_eq!(old_captures(&missing), (Vec::new(), 0));
+    }
+
+    #[test]
+    fn sizes_are_short() {
+        assert_eq!(size_label(400 * 1024), "0.4 MB");
+        assert_eq!(size_label(37 * 1024 * 1024), "37 MB");
+        assert_eq!(size_label(1331 * 1024 * 1024), "1.3 GB");
+    }
+
     fn names(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
     }

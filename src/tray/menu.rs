@@ -31,6 +31,7 @@ pub(super) enum Action {
     OpenReport {
         path: String,
     },
+    DeleteOldCaptures,
     AddProgram,
     TogglePause,
     OpenConfig,
@@ -286,6 +287,13 @@ pub(super) fn build_menu(e: &Engine) -> (HMENU, Menu) {
             let path = report.to_string_lossy().into_owned();
             m.item(root, "Open last benchmark report", false, Action::OpenReport { path });
         }
+        if !running {
+            let (files, bytes) = old_captures(&config::dir().join("benchmarks"));
+            if !files.is_empty() {
+                let label = format!("Delete old benchmark captures ({})", size_label(bytes));
+                m.item(root, &label, false, Action::DeleteOldCaptures);
+            }
+        }
         m.item(
             root,
             "Start with Windows",
@@ -348,6 +356,7 @@ pub(super) unsafe fn handle(hwnd: HWND, action: Action) {
         }
         Action::StopBenchmark => stop_benchmark(),
         Action::OpenReport { path } => open(&path),
+        Action::DeleteOldCaptures => delete_old_captures(),
         Action::AddProgram => add_program(hwnd),
         Action::TogglePause => {
             with_engine(|e| e.set_paused(!e.paused));

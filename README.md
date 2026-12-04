@@ -216,6 +216,9 @@ Options:
 | `--ignore-focus` | off | capture also when the program is not in front (for programs without a window) |
 
 Pinfold keeps the captures and the report in `%AppData%\Pinfold\benchmarks`.
+The captures can use much disk space. To delete the captures of the older
+benchmarks, select "Delete old benchmark captures" in the tray menu. The
+menu entry shows the size. All reports and the last benchmark stay.
 
 For a good result:
 
